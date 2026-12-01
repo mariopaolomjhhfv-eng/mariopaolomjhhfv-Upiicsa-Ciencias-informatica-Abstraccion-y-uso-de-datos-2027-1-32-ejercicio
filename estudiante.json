@@ -1,0 +1,9 @@
+{
+  "nombre": "Carlos",
+  "edad": 20,
+  "activo": true,
+  "notas": [
+    8.5,
+    9
+  ]
+}

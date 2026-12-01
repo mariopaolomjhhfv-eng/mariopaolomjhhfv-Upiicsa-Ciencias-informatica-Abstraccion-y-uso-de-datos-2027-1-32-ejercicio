@@ -1,0 +1,35 @@
+[
+  {
+    "nombre": "Juan",
+    "edad": 18,
+    "activo": true,
+    "notas": [
+      10
+    ]
+  },
+  {
+    "nombre": "Maria",
+    "edad": 22,
+    "activo": false,
+    "notas": [
+      10,
+      9.5
+    ]
+  },
+  {
+    "nombre": "Hola",
+    "edad": 34,
+    "activo": true,
+    "notas": [
+      10
+    ]
+  },
+  {
+    "nombre": "carlos  edad 30   activo no    notas 8.5.6  ",
+    "edad": 1,
+    "activo": true,
+    "notas": [
+      1
+    ]
+  }
+]

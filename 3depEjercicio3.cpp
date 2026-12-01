@@ -17,9 +17,9 @@ public:
     bool b;
     double n;
     string s;
-    vector<Json> arr;          
-    vector<string> claves;    
-    vector<Json> valores;      
+    vector<Json> arr;
+    vector<string> claves;
+    vector<Json> valores;
 
     Json() : tipo(NULO), b(false), n(0) {}
 
@@ -122,13 +122,13 @@ class ParserJson {
                 if (c == 'n') r += '\n';
                 else if (c == 't') r += '\t';
                 else if (c == 'r') r += '\r';
-                else if (c == 'u') { r += '?'; p += 4; }   
-                else r += c;                               
+                else if (c == 'u') { r += '?'; p += 4; }
+                else r += c;
             } else r += t[p];
             p++;
         }
         if (p >= t.size()) throw runtime_error("Texto sin cerrar");
-        p++; 
+        p++;
         return r;
     }
 
@@ -207,6 +207,10 @@ public:
     Estudiante() : edad(0), activo(true) {}
     Estudiante(const string& n, int e, bool a) : nombre(n), edad(e), activo(a) {}
 
+    void setNombre(const string& n) { nombre = n; }
+    void setEdad(int e) { edad = e; }
+    void setActivo(bool a) { activo = a; }
+    void limpiarNotas() { notas.clear(); }
     void agregarNota(double nota) { notas.push_back(nota); }
 
     double promedio() const {
@@ -269,12 +273,12 @@ public:
     bool vacia() const { return cima == 0; }
     int tamano() const { return cant; }
 
-    void push(const Estudiante& e) {          
+    void push(const Estudiante& e) {
         cima = new Nodo(e, cima);
         cant++;
     }
 
-    Estudiante pop() {                        
+    Estudiante pop() {
         if (vacia()) throw runtime_error("La pila esta vacia");
         Nodo* t = cima;
         Estudiante e = t->dato;
@@ -284,9 +288,20 @@ public:
         return e;
     }
 
-    const Estudiante& tope() const {         
+    const Estudiante& tope() const {
         if (vacia()) throw runtime_error("La pila esta vacia");
         return cima->dato;
+    }
+
+    bool modificarPorNombre(const string& buscado, const string& nuevoNombre, int nuevaEdad) {
+        for (Nodo* n = cima; n != 0; n = n->sig) {
+            if (n->dato.getNombre() == buscado) {
+                n->dato.setNombre(nuevoNombre);
+                n->dato.setEdad(nuevaEdad);
+                return true;
+            }
+        }
+        return false;
     }
 
     Json aJson() const {
@@ -302,10 +317,16 @@ public:
         for (size_t i = 0; i < j.tam(); i++) push(Estudiante::desdeJson(j[i]));
     }
 
-    void mostrar() const {                   
+    void mostrar() const {
         for (Nodo* n = cima; n != 0; n = n->sig) n->dato.mostrar();
     }
 };
+
+void guardarGrupoJson(Estudiante grupo[], int total) {
+    Json jGrupo = Json::Arreglo();
+    for (int i = 0; i < total; i++) jGrupo.agregar(grupo[i].aJson());
+    guardarArchivo("grupo.json", jGrupo);
+}
 
 int main() {
     try {
@@ -315,7 +336,6 @@ int main() {
         basico.poner("edad", Json::Num(21));
         basico.poner("estatura", Json::Num(1.65));
         basico.poner("becado", Json::Bool(true));
-        basico.poner("comentario", Json::Texto("Dijo: \"hola\"\nLinea 2"));
 
         guardarArchivo("datos_basicos.json", basico);
 
@@ -324,102 +344,154 @@ int main() {
         cout << "Edad:     " << (int)leido["edad"].n << endl;
         cout << "Estatura: " << leido["estatura"].n << endl;
         cout << "Becado:   " << (leido["becado"].b ? "si" : "no") << endl;
-        cout << "Coment.:  " << leido["comentario"].s << endl;
 
         cout << "\n=== Parte 2: Arreglos ===" << endl;
-
         int numeros[5] = {10, 20, 30, 40, 50};
-        vector<string> frutas;
-        frutas.push_back("manzana");
-        frutas.push_back("mango");
-        frutas.push_back("pera");
-        int matriz[2][3] = { {1, 2, 3}, {4, 5, 6} };
-
         Json docArr = Json::Objeto();
-
         Json jNum = Json::Arreglo();
         for (int i = 0; i < 5; i++) jNum.agregar(Json::Num(numeros[i]));
         docArr.poner("numeros", jNum);
 
-        Json jFrutas = Json::Arreglo();
-        for (size_t i = 0; i < frutas.size(); i++) jFrutas.agregar(Json::Texto(frutas[i]));
-        docArr.poner("frutas", jFrutas);
-
-        Json jMat = Json::Arreglo();                
-        for (int f = 0; f < 2; f++) {
-            Json fila = Json::Arreglo();
-            for (int c = 0; c < 3; c++) fila.agregar(Json::Num(matriz[f][c]));
-            jMat.agregar(fila);
-        }
-        docArr.poner("matriz", jMat);
-
         guardarArchivo("arreglos.json", docArr);
 
         Json la = cargarArchivo("arreglos.json");
-        int numerosLeidos[5];
-        for (size_t i = 0; i < la["numeros"].tam(); i++)
-            numerosLeidos[i] = (int)la["numeros"][i].n;
-
         cout << "Numeros: ";
-        for (int i = 0; i < 5; i++) cout << numerosLeidos[i] << " ";
-        cout << "\nFrutas:  ";
-        for (size_t i = 0; i < la["frutas"].tam(); i++) cout << la["frutas"][i].s << " ";
-        cout << "\nMatriz:" << endl;
-        for (size_t f = 0; f < la["matriz"].tam(); f++) {
-            cout << "  ";
-            for (size_t c = 0; c < la["matriz"][f].tam(); c++)
-                cout << (int)la["matriz"][f][c].n << " ";
-            cout << endl;
-        }
+        for (size_t i = 0; i < la["numeros"].tam(); i++)
+            cout << (int)la["numeros"][i].n << " ";
+        cout << endl;
 
-        cout << "\n=== Parte 3: Objetos como variable y como arreglo ===" << endl;
-
+        cout << "\n=== Parte 3: Objeto individual ===" << endl;
         Estudiante e1("Carlos", 20, true);
-        e1.agregarNota(8.5); e1.agregarNota(9.0); e1.agregarNota(7.5);
+        e1.agregarNota(8.5); e1.agregarNota(9.0);
         guardarArchivo("estudiante.json", e1.aJson());
         Estudiante e1Leido = Estudiante::desdeJson(cargarArchivo("estudiante.json"));
-        cout << "Objeto variable leido del JSON:" << endl;
         e1Leido.mostrar();
 
-        Estudiante grupo[3];
+        cout << "\n=== Parte 4: CRUD Arreglo de Objetos (grupo.json) ===" << endl;
+        Estudiante grupo[10];
         grupo[0] = e1;
         grupo[1] = Estudiante("Maria", 22, false);
         grupo[1].agregarNota(10); grupo[1].agregarNota(9.5);
         grupo[2] = Estudiante("Luis", 19, true);
         grupo[2].agregarNota(6); grupo[2].agregarNota(7.5);
+        int total = 3;
+        guardarGrupoJson(grupo, total);
 
-        Json jGrupo = Json::Arreglo();
-        for (int i = 0; i < 3; i++) jGrupo.agregar(grupo[i].aJson());
-        guardarArchivo("grupo.json", jGrupo);
+        int op = -1;
+        while (op != 0) {
+            cout << "\n1.Agregar 2.Ver 3.Editar 4.Borrar 0.Siguiente: ";
+            if (!(cin >> op)) {
+                cin.clear();
+                cin.ignore(1000, '\n');
+                op = -1;
+                continue;
+            }
 
-        Json gLeido = cargarArchivo("grupo.json");
-        Estudiante grupoLeido[3];
-        for (size_t i = 0; i < gLeido.tam() && i < 3; i++)
-            grupoLeido[i] = Estudiante::desdeJson(gLeido[i]);
-        cout << "Arreglo de objetos leido del JSON:" << endl;
-        for (int i = 0; i < 3; i++) grupoLeido[i].mostrar();
-
-        cout << "\n=== PARTE 4: ADT Pila ===" << endl;
-        Pila pila;
-        for (int i = 0; i < 3; i++) pila.push(grupo[i]);   // apilar
-        cout << "Pila con " << pila.tamano() << " elementos. Tope: "
-             << pila.tope().getNombre() << endl;
-
-        guardarArchivo("pila.json", pila.aJson());
-        cout << "Pila guardada en pila.json" << endl;
-
-        Pila pila2;
-        pila2.cargarDesdeJson(cargarArchivo("pila.json"));
-        cout << "Pila leida del JSON (de la cima a la base):" << endl;
-        pila2.mostrar();
-
-        cout << "\nDesapilando la pila leida:" << endl;
-        while (!pila2.vacia()) {
-            Estudiante x = pila2.pop();
-            cout << "  pop -> " << x.getNombre() << endl;
+            if (op == 1 && total < 10) {
+                string nom;
+                int ed;
+                double cal;
+                cout << "Nombre: ";
+                getline(cin >> ws, nom);
+                cout << "Edad: ";
+                cin >> ed;
+                cout << "Calificacion: ";
+                cin >> cal;
+                grupo[total] = Estudiante(nom, ed, true);
+                grupo[total].agregarNota(cal);
+                total++;
+                guardarGrupoJson(grupo, total);
+            } else if (op == 2) {
+                Json gLeido = cargarArchivo("grupo.json");
+                for (size_t i = 0; i < gLeido.tam(); i++) {
+                    cout << "[" << i << "]";
+                    Estudiante::desdeJson(gLeido[i]).mostrar();
+                }
+            } else if (op == 3) {
+                int idx;
+                cout << "Indice: ";
+                cin >> idx;
+                if (idx >= 0 && idx < total) {
+                    string nom;
+                    int ed;
+                    double cal;
+                    cout << "Nuevo nombre: ";
+                    getline(cin >> ws, nom);
+                    cout << "Nueva edad: ";
+                    cin >> ed;
+                    cout << "Nueva calificacion: ";
+                    cin >> cal;
+                    grupo[idx].setNombre(nom);
+                    grupo[idx].setEdad(ed);
+                    grupo[idx].limpiarNotas();
+                    grupo[idx].agregarNota(cal);
+                    guardarGrupoJson(grupo, total);
+                }
+            } else if (op == 4) {
+                int idx;
+                cout << "Indice: ";
+                cin >> idx;
+                if (idx >= 0 && idx < total) {
+                    for (int i = idx; i < total - 1; i++) grupo[i] = grupo[i + 1];
+                    total--;
+                    guardarGrupoJson(grupo, total);
+                }
+            }
         }
 
-        cout << "\nContenido de pila.json:\n" << pila.aJson().serializar() << endl;
+        cout << "\n=== Parte 5: CRUD ADT Pila (pila.json) ===" << endl;
+        Pila pila;
+        for (int i = 0; i < total; i++) pila.push(grupo[i]);
+        guardarArchivo("pila.json", pila.aJson());
+
+        op = -1;
+        while (op != 0) {
+            cout << "\n1.Push 2.Ver 3.Editar 4.Pop 0.Salir: ";
+            if (!(cin >> op)) {
+                cin.clear();
+                cin.ignore(1000, '\n');
+                op = -1;
+                continue;
+            }
+
+            if (op == 1) {
+                string nom;
+                int ed;
+                double cal;
+                cout << "Nombre: ";
+                getline(cin >> ws, nom);
+                cout << "Edad: ";
+                cin >> ed;
+                cout << "Calificacion: ";
+                cin >> cal;
+                Estudiante nuevo(nom, ed, true);
+                nuevo.agregarNota(cal);
+                pila.push(nuevo);
+                guardarArchivo("pila.json", pila.aJson());
+            } else if (op == 2) {
+                Pila aux;
+                aux.cargarDesdeJson(cargarArchivo("pila.json"));
+                aux.mostrar();
+            } else if (op == 3) {
+                string buscar, nuevoNom;
+                int nuevaEdad;
+                cout << "Nombre a buscar: ";
+                getline(cin >> ws, buscar);
+                cout << "Nuevo nombre: ";
+                getline(cin >> ws, nuevoNom);
+                cout << "Nueva edad: ";
+                cin >> nuevaEdad;
+                if (pila.modificarPorNombre(buscar, nuevoNom, nuevaEdad)) {
+                    guardarArchivo("pila.json", pila.aJson());
+                }
+            } else if (op == 4) {
+                if (!pila.vacia()) {
+                    Estudiante x = pila.pop();
+                    cout << "Pop -> " << x.getNombre() << endl;
+                    guardarArchivo("pila.json", pila.aJson());
+                }
+            }
+        }
 
     } catch (const exception& ex) {
         cerr << "ERROR: " << ex.what() << endl;
