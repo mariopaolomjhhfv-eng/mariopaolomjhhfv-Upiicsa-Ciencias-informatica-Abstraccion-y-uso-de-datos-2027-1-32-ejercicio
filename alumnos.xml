@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<alumnos>
+<alumno>
+<id>1</id>
+<nombre>Carlos</nombre>
+<edad>20</edad>
+<promedio>9.5</promedio>
+</alumno>
+<alumno>
+<id>2</id>
+<nombre>Ana</nombre>
+<edad>19</edad>
+<promedio>8.7</promedio>
+</alumno>
+<alumno>
+<id>3</id>
+<nombre>Luis</nombre>
+<edad>21</edad>
+<promedio>9</promedio>
+</alumno>
+<alumno>
+<id>123</id>
+<nombre>hola</nombre>
+<edad>87</edad>
+<promedio>10.8</promedio>
+</alumno>
+</alumnos>

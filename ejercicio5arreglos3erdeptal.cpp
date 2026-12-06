@@ -40,10 +40,37 @@ public:
     void agregarArista(string origen, string destino, int peso) {
         int u = obtenerIndice(origen);
         int v = obtenerIndice(destino);
-        if (u != -1 && v != -1) {
+        if (u != -1 && v != -1 && u != v) {
             matriz[u][v] = peso;
             matriz[v][u] = peso;
         }
+    }
+
+    void eliminarArista(string origen, string destino) {
+        int u = obtenerIndice(origen);
+        int v = obtenerIndice(destino);
+        if (u != -1 && v != -1 && u != v) {
+            matriz[u][v] = INF;
+            matriz[v][u] = INF;
+        }
+    }
+
+    void guardarEnArchivo(string nombreArchivo) {
+        ofstream out(nombreArchivo);
+        out << "NODOS\n";
+        for (int i = 0; i < totalNodos; i++) {
+            out << nodos[i] << (i < totalNodos - 1 ? "," : "");
+        }
+        out << "\nRUTAS\n";
+        char letra = 'a';
+        for (int i = 0; i < totalNodos; i++) {
+            for (int j = i + 1; j < totalNodos; j++) {
+                if (matriz[i][j] != INF) {
+                    out << nodos[i] << "," << nodos[j] << "," << letra++ << "," << matriz[i][j] << "\n";
+                }
+            }
+        }
+        out.close();
     }
 
     void cargarDesdeArchivo(string nombreArchivo) {
@@ -81,10 +108,26 @@ public:
         in.close();
     }
 
+    void mostrar() {
+        cout << "Nodos: ";
+        for (int i = 0; i < totalNodos; i++) cout << nodos[i] << " ";
+        cout << "\nRutas:\n";
+        for (int i = 0; i < totalNodos; i++) {
+            for (int j = i + 1; j < totalNodos; j++) {
+                if (matriz[i][j] != INF) {
+                    cout << "  " << nodos[i] << " <-> " << nodos[j] << " (" << matriz[i][j] << ")\n";
+                }
+            }
+        }
+    }
+
     void dijkstra(string inicioStr, string finStr) {
         int inicio = obtenerIndice(inicioStr);
         int fin = obtenerIndice(finStr);
-        if (inicio == -1 || fin == -1) return;
+        if (inicio == -1 || fin == -1) {
+            cout << "Nodo no valido\n";
+            return;
+        }
 
         int dist[MAX_NODOS];
         int previo[MAX_NODOS];
@@ -156,6 +199,52 @@ int main() {
     crearArchivoGrafo();
     Grafo g;
     g.cargarDesdeArchivo("grafo.csv");
-    g.dijkstra("A", "E");
+
+    int op = -1;
+    while (op != 0) {
+        cout << "\n1.Ver 2.Nuevo nodo 3.Agregar/Editar ruta 4.Borrar ruta 5.Dijkstra 0.Salir: ";
+        if (!(cin >> op)) {
+            cin.clear();
+            cin.ignore(1000, '\n');
+            op = -1;
+            continue;
+        }
+
+        if (op == 1) {
+            g.mostrar();
+        } else if (op == 2) {
+            string nom;
+            cout << "Nodo: ";
+            cin >> nom;
+            g.agregarNodo(nom);
+            g.guardarEnArchivo("grafo.csv");
+        } else if (op == 3) {
+            string u, v;
+            int p;
+            cout << "Origen: ";
+            cin >> u;
+            cout << "Destino: ";
+            cin >> v;
+            cout << "Peso: ";
+            cin >> p;
+            g.agregarArista(u, v, p);
+            g.guardarEnArchivo("grafo.csv");
+        } else if (op == 4) {
+            string u, v;
+            cout << "Origen: ";
+            cin >> u;
+            cout << "Destino: ";
+            cin >> v;
+            g.eliminarArista(u, v);
+            g.guardarEnArchivo("grafo.csv");
+        } else if (op == 5) {
+            string u, v;
+            cout << "Inicio: ";
+            cin >> u;
+            cout << "Fin: ";
+            cin >> v;
+            g.dijkstra(u, v);
+        }
+    }
     return 0;
 }
