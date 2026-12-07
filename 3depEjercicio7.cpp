@@ -1,482 +1,315 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
-#include <string>
 #include <vector>
-#include <stdexcept>
-#include <cctype>
-#include <cstdlib>
 #include <queue>
 #include <algorithm>
-
+#include <cstring>
+#include <cstdlib>
+#include <stdexcept>
 using namespace std;
 
-class Json {
-public:
-    enum Tipo { NULO, BOOLEANO, NUMERO, TEXTO, ARREGLO, OBJETO };
+struct E { string c, a, b; double p; };
+vector<string> N;
+vector<E> R;
+const string F = "arbol_general.json";
+string T;
+size_t P;
 
-    Tipo tipo;
-    bool b;
-    double n;
-    string s;
-    vector<Json> arr;
-    vector<string> claves;
-    vector<Json> valores;
+int ix(const string& n) { for (size_t i = 0; i < N.size(); i++) if (N[i] == n) return i; return -1; }
+int ie(const string& c) { for (size_t i = 0; i < R.size(); i++) if (R[i].c == c) return i; return -1; }
+int ve(int k, int u) { int a = ix(R[k].a), b = ix(R[k].b); return a == u ? b : (b == u ? a : -1); }
+bool en(const vector<string>& v, const string& x) { return find(v.begin(), v.end(), x) != v.end(); }
+void ok(const string& s) { if (s.empty() || s.find_first_of("\"\\") != string::npos) throw runtime_error("Nombre invalido"); }
 
-    Json() : tipo(NULO), b(false), n(0) {}
-
-    static Json Bool(bool v)            { Json j; j.tipo = BOOLEANO; j.b = v; return j; }
-    static Json Num(double v)           { Json j; j.tipo = NUMERO;   j.n = v; return j; }
-    static Json Texto(const string& v)  { Json j; j.tipo = TEXTO;    j.s = v; return j; }
-    static Json Arreglo()               { Json j; j.tipo = ARREGLO;  return j; }
-    static Json Objeto()                { Json j; j.tipo = OBJETO;   return j; }
-
-    void agregar(const Json& v) { arr.push_back(v); }
-    void poner(const string& clave, const Json& v) {
-        claves.push_back(clave);
-        valores.push_back(v);
+void bfs(vector<int>& pad, vector<int>& ar, vector<int>& ord) {
+    pad.assign(N.size(), -1); ar = pad; ord.clear();
+    if (N.empty()) return;
+    vector<bool> vis(N.size(), false);
+    queue<int> q; q.push(0); vis[0] = true;
+    while (!q.empty()) {
+        int u = q.front(); q.pop(); ord.push_back(u);
+        for (size_t k = 0; k < R.size(); k++) {
+            int v = ve(k, u);
+            if (v >= 0 && !vis[v]) { vis[v] = true; pad[v] = u; ar[v] = k; q.push(v); }
+        }
     }
+}
 
-    const Json& operator[](const string& clave) const {
-        for (size_t i = 0; i < claves.size(); i++)
-            if (claves[i] == clave) return valores[i];
-        throw runtime_error("Clave no encontrada: " + clave);
+void chk() {
+    for (size_t i = 0; i < N.size(); i++)
+        for (size_t j = i + 1; j < N.size(); j++)
+            if (N[i] == N[j]) throw runtime_error("Nodo repetido: " + N[i]);
+    for (size_t i = 0; i < R.size(); i++) {
+        for (size_t j = i + 1; j < R.size(); j++)
+            if (R[i].c == R[j].c) throw runtime_error("Ruta repetida: " + R[i].c);
+        if (ix(R[i].a) < 0 || ix(R[i].b) < 0) throw runtime_error("La ruta '" + R[i].c + "' usa un nodo que no existe");
+        if (R[i].a == R[i].b) throw runtime_error("La ruta '" + R[i].c + "' es un bucle");
+        if (R[i].p < 0) throw runtime_error("La ruta '" + R[i].c + "' tiene peso negativo");
     }
-    const Json& operator[](size_t i) const { return arr.at(i); }
-    size_t tam() const { return tipo == ARREGLO ? arr.size() : valores.size(); }
+    if (N.empty()) { if (!R.empty()) throw runtime_error("Hay rutas pero no hay nodos"); return; }
+    vector<int> pad, ar, ord; bfs(pad, ar, ord);
+    if (R.size() != N.size() - 1 || ord.size() != N.size())
+        throw runtime_error("No es un arbol: con N nodos debe haber N-1 rutas y todos conectados");
+}
 
-    string serializar(int nivel = 0) const {
-        string sang(nivel * 2, ' ');
-        string sang2((nivel + 1) * 2, ' ');
-        ostringstream out;
-        switch (tipo) {
-            case NULO:     return "null";
-            case BOOLEANO: return b ? "true" : "false";
-            case NUMERO:
-                if (n == (long long)n) out << (long long)n;
-                else { out.precision(10); out << n; }
-                return out.str();
-            case TEXTO:    return escapar(s);
-            case ARREGLO:
-                if (arr.empty()) return "[]";
-                out << "[\n";
-                for (size_t i = 0; i < arr.size(); i++) {
-                    out << sang2 << arr[i].serializar(nivel + 1);
-                    if (i + 1 < arr.size()) out << ",";
-                    out << "\n";
+string tk() {
+    while (P < T.size() && isspace((unsigned char)T[P])) P++;
+    if (P >= T.size()) throw runtime_error("JSON incompleto");
+    char c = T[P];
+    if (c == '"') {
+        size_t q = T.find('"', P + 1);
+        if (q == string::npos) throw runtime_error("JSON invalido");
+        string s = T.substr(P + 1, q - P - 1); P = q + 1; return s;
+    }
+    if (strchr(",:[]{}", c)) { P++; return string(1, c); }
+    size_t q = P;
+    while (q < T.size() && !strchr(",:[]{} \n\r\t", T[q])) q++;
+    string s = T.substr(P, q - P); P = q; return s;
+}
+
+void cargar() {
+    ifstream in(F.c_str());
+    if (!in) throw runtime_error("No se pudo abrir " + F);
+    stringstream ss; ss << in.rdbuf(); T = ss.str(); P = 0;
+    vector<string> n0 = N; vector<E> r0 = R;
+    N.clear(); R.clear();
+    try {
+        if (tk() != "{") throw runtime_error("JSON invalido");
+        string k, s, q;
+        while ((k = tk()) != "}") {
+            if (k == ",") continue;
+            tk(); tk();
+            while ((s = tk()) != "]") {
+                if (s == ",") continue;
+                if (k == "nodos") N.push_back(s);
+                else if (k == "rutas") {
+                    E e = E();
+                    while ((q = tk()) != "}") {
+                        if (q == ",") continue;
+                        tk(); string v = tk();
+                        if (q == "ni") e.a = v; else if (q == "nf") e.b = v;
+                        else if (q == "ac") e.c = v; else if (q == "p") e.p = atof(v.c_str());
+                    }
+                    R.push_back(e);
                 }
-                out << sang << "]";
-                return out.str();
-            case OBJETO:
-                if (claves.empty()) return "{}";
-                out << "{\n";
-                for (size_t i = 0; i < claves.size(); i++) {
-                    out << sang2 << escapar(claves[i]) << ": "
-                        << valores[i].serializar(nivel + 1);
-                    if (i + 1 < claves.size()) out << ",";
-                    out << "\n";
-                }
-                out << sang << "}";
-                return out.str();
+            }
         }
-        return "null";
-    }
-
-private:
-    static string escapar(const string& t) {
-        string r = "\"";
-        for (size_t i = 0; i < t.size(); i++) {
-            char c = t[i];
-            if (c == '"')       r += "\\\"";
-            else if (c == '\\') r += "\\\\";
-            else if (c == '\n') r += "\\n";
-            else if (c == '\t') r += "\\t";
-            else if (c == '\r') r += "\\r";
-            else                r += c;
-        }
-        return r + "\"";
-    }
-};
-
-class ParserJson {
-    string t;
-    size_t p;
-
-    void espacios() { while (p < t.size() && isspace((unsigned char)t[p])) p++; }
-    char ver() { espacios(); if (p >= t.size()) throw runtime_error("JSON incompleto"); return t[p]; }
-    void esperar(char c) {
-        if (ver() != c) throw runtime_error(string("Se esperaba '") + c + "'");
-        p++;
-    }
-    bool literal(const string& lit) {
-        if (t.compare(p, lit.size(), lit) == 0) { p += lit.size(); return true; }
-        return false;
-    }
-
-    string leerTexto() {
-        esperar('"');
-        string r;
-        while (p < t.size() && t[p] != '"') {
-            if (t[p] == '\\') {
-                p++;
-                if (p >= t.size()) break;
-                char c = t[p];
-                if (c == 'n') r += '\n';
-                else if (c == 't') r += '\t';
-                else if (c == 'r') r += '\r';
-                else if (c == 'u') { r += '?'; p += 4; }
-                else r += c;
-            } else r += t[p];
-            p++;
-        }
-        if (p >= t.size()) throw runtime_error("Texto sin cerrar");
-        p++;
-        return r;
-    }
-
-    Json leerValor() {
-        char c = ver();
-        if (c == '{') return leerObjeto();
-        if (c == '[') return leerArreglo();
-        if (c == '"') return Json::Texto(leerTexto());
-        if (literal("true"))  return Json::Bool(true);
-        if (literal("false")) return Json::Bool(false);
-        if (literal("null"))  return Json();
-        const char* ini = t.c_str() + p;
-        char* fin;
-        double v = strtod(ini, &fin);
-        if (fin == ini) throw runtime_error("Valor JSON invalido");
-        p += (fin - ini);
-        return Json::Num(v);
-    }
-
-    Json leerArreglo() {
-        Json j = Json::Arreglo();
-        esperar('[');
-        if (ver() == ']') { p++; return j; }
-        while (true) {
-            j.agregar(leerValor());
-            if (ver() == ',') { p++; continue; }
-            esperar(']');
-            break;
-        }
-        return j;
-    }
-
-    Json leerObjeto() {
-        Json j = Json::Objeto();
-        esperar('{');
-        if (ver() == '}') { p++; return j; }
-        while (true) {
-            ver();
-            string clave = leerTexto();
-            esperar(':');
-            j.poner(clave, leerValor());
-            if (ver() == ',') { p++; continue; }
-            esperar('}');
-            break;
-        }
-        return j;
-    }
-
-public:
-    ParserJson(const string& texto) : t(texto), p(0) {}
-    Json parsear() { return leerValor(); }
-};
-
-void guardarArchivo(const string& nombre, const Json& j) {
-    ofstream f(nombre.c_str());
-    if (!f) throw runtime_error("No se pudo abrir para escribir: " + nombre);
-    f << j.serializar() << endl;
+        chk();
+    } catch (...) { N = n0; R = r0; throw; }
 }
 
-Json cargarArchivo(const string& nombre) {
-    ifstream f(nombre.c_str());
-    if (!f) throw runtime_error("No se pudo abrir para leer: " + nombre);
-    stringstream buf;
-    buf << f.rdbuf();
-    return ParserJson(buf.str()).parsear();
+void guardar() {
+    ofstream f(F.c_str());
+    if (!f) throw runtime_error("No se pudo escribir " + F);
+    vector<int> pad, ar, ord; bfs(pad, ar, ord);
+    f << "{\n  \"nodos\": [";
+    for (size_t i = 0; i < N.size(); i++) f << (i ? ", " : "") << "\"" << N[i] << "\"";
+    f << "],\n  \"aristas\": [";
+    for (size_t i = 0; i < R.size(); i++) f << (i ? ", " : "") << "\"" << R[i].c << "\"";
+    f << "],\n  \"rutas\": [";
+    bool pri = true;
+    for (size_t i = 0; i < ord.size(); i++) {
+        int v = ord[i]; if (ar[v] < 0) continue;
+        f << (pri ? "\n" : ",\n") << "    {\"ni\": \"" << N[pad[v]] << "\", \"nf\": \"" << N[v]
+          << "\", \"ac\": \"" << R[ar[v]].c << "\", \"p\": " << R[ar[v]].p << "}";
+        pri = false;
+    }
+    f << "\n  ]\n}\n";
 }
 
-class Arbol {
-private:
-    struct Nodo {
-        int dato;
-        Nodo* izq;
-        Nodo* der;
-        Nodo(int d) : dato(d), izq(0), der(0) {}
-    };
-    Nodo* raiz;
-    int cant;
-
-    Arbol(const Arbol&);
-    Arbol& operator=(const Arbol&);
-
-    Nodo* insertar(Nodo* n, int x, bool& ok) {
-        if (n == 0) { ok = true; return new Nodo(x); }
-        if (x < n->dato)      n->izq = insertar(n->izq, x, ok);
-        else if (x > n->dato) n->der = insertar(n->der, x, ok);
-        else ok = false;
-        return n;
-    }
-
-    Nodo* minimoNodo(Nodo* n) const {
-        while (n->izq != 0) n = n->izq;
-        return n;
-    }
-
-    Nodo* eliminar(Nodo* n, int x, bool& ok) {
-        if (n == 0) { ok = false; return 0; }
-        if (x < n->dato)      n->izq = eliminar(n->izq, x, ok);
-        else if (x > n->dato) n->der = eliminar(n->der, x, ok);
-        else {
-            ok = true;
-            if (n->izq == 0) { Nodo* r = n->der; delete n; return r; }
-            if (n->der == 0) { Nodo* l = n->izq; delete n; return l; }
-            Nodo* suc = minimoNodo(n->der);
-            n->dato = suc->dato;
-            bool aux;
-            n->der = eliminar(n->der, suc->dato, aux);
-        }
-        return n;
-    }
-
-    void liberar(Nodo* n) {
-        if (n == 0) return;
-        liberar(n->izq);
-        liberar(n->der);
-        delete n;
-    }
-
-    int altura(Nodo* n) const {
-        if (n == 0) return 0;
-        return 1 + max(altura(n->izq), altura(n->der));
-    }
-
-    int hojas(Nodo* n) const {
-        if (n == 0) return 0;
-        if (n->izq == 0 && n->der == 0) return 1;
-        return hojas(n->izq) + hojas(n->der);
-    }
-
-    void preorden(Nodo* n, vector<int>& v) const {
-        if (n == 0) return;
-        v.push_back(n->dato); preorden(n->izq, v); preorden(n->der, v);
-    }
-    void inorden(Nodo* n, vector<int>& v) const {
-        if (n == 0) return;
-        inorden(n->izq, v); v.push_back(n->dato); inorden(n->der, v);
-    }
-    void postorden(Nodo* n, vector<int>& v) const {
-        if (n == 0) return;
-        postorden(n->izq, v); postorden(n->der, v); v.push_back(n->dato);
-    }
-
-    void dibujar(Nodo* n, int nivel) const {
-        if (n == 0) return;
-        dibujar(n->der, nivel + 1);
-        cout << string(nivel * 6, ' ') << n->dato << endl;
-        dibujar(n->izq, nivel + 1);
-    }
-
-    Json nodoAJson(Nodo* n) const {
-        if (n == 0) return Json();
-        Json j = Json::Objeto();
-        j.poner("valor", Json::Num(n->dato));
-        j.poner("izq", nodoAJson(n->izq));
-        j.poner("der", nodoAJson(n->der));
-        return j;
-    }
-
-    void cargarNodo(const Json& j) {
-        if (j.tipo == Json::NULO) return;
-        bool ok;
-        raiz = insertar(raiz, (int)j["valor"].n, ok);
-        if (ok) cant++;
-        cargarNodo(j["izq"]);
-        cargarNodo(j["der"]);
-    }
-
-public:
-    Arbol() : raiz(0), cant(0) {}
-    ~Arbol() { liberar(raiz); }
-
-    bool vacio() const { return raiz == 0; }
-    int tamano() const { return cant; }
-
-    bool insertar(int x) {
-        bool ok = false;
-        raiz = insertar(raiz, x, ok);
-        if (ok) cant++;
-        return ok;
-    }
-
-    bool eliminar(int x) {
-        bool ok = false;
-        raiz = eliminar(raiz, x, ok);
-        if (ok) cant--;
-        return ok;
-    }
-
-    bool ruta(int x, vector<int>& camino) const {
-        camino.clear();
-        Nodo* n = raiz;
-        while (n != 0) {
-            camino.push_back(n->dato);
-            if (x == n->dato) return true;
-            n = (x < n->dato) ? n->izq : n->der;
-        }
-        camino.clear();
-        return false;
-    }
-
-    int altura() const { return altura(raiz); }
-    int hojas() const { return hojas(raiz); }
-    bool minimo(int& m) const { if (!raiz) return false; m = minimoNodo(raiz)->dato; return true; }
-    bool maximo(int& m) const {
-        if (!raiz) return false;
-        Nodo* n = raiz;
-        while (n->der) n = n->der;
-        m = n->dato;
-        return true;
-    }
-
-    vector<int> preorden() const  { vector<int> v; preorden(raiz, v);  return v; }
-    vector<int> inorden() const   { vector<int> v; inorden(raiz, v);   return v; }
-    vector<int> postorden() const { vector<int> v; postorden(raiz, v); return v; }
-
-    vector<int> porNiveles() const {
-        vector<int> v;
-        if (!raiz) return v;
-        queue<Nodo*> q;
-        q.push(raiz);
-        while (!q.empty()) {
-            Nodo* n = q.front(); q.pop();
-            v.push_back(n->dato);
-            if (n->izq) q.push(n->izq);
-            if (n->der) q.push(n->der);
-        }
-        return v;
-    }
-
-    void dibujar() const {
-        if (!raiz) { cout << "(arbol vacio)" << endl; return; }
-        cout << "(la raiz esta a la izquierda; arriba = hijo derecho)" << endl;
-        dibujar(raiz, 0);
-    }
-
-    void vaciar() { liberar(raiz); raiz = 0; cant = 0; }
-
-    Json aJson() const { return nodoAJson(raiz); }
-
-    void cargarDesdeJson(const Json& j) {
-        vaciar();
-        cargarNodo(j);
-    }
-};
-
-void imprimir(const string& titulo, const vector<int>& v) {
-    cout << titulo;
-    if (v.empty()) cout << "(vacio)";
-    for (size_t i = 0; i < v.size(); i++) cout << v[i] << " ";
-    cout << endl;
+void ejemplo() {
+    const char* d[][3] = {{"a", "A", "F"}, {"c", "A", "B"}, {"n", "F", "E"}, {"d", "B", "C"}, {"b", "C", "D"}};
+    double w[] = {2, 4, 3, 2, 1};
+    N.clear(); R.clear();
+    for (char c = 'A'; c <= 'F'; c++) N.push_back(string(1, c));
+    for (int i = 0; i < 5; i++) { E e = {d[i][0], d[i][1], d[i][2], w[i]}; R.push_back(e); }
 }
 
-bool leerEntero(const string& msg, int& x) {
-    cout << msg;
-    if (cin >> x) return true;
-    if (cin.eof()) return false;
-    cin.clear();
-    cin.ignore(10000, '\n');
-    cout << "Entrada invalida." << endl;
-    return false;
+void pr(int u, const string& pre, const vector<int>& pad, const vector<int>& ar) {
+    vector<int> h;
+    for (size_t v = 0; v < N.size(); v++) if (pad[v] == u) h.push_back(v);
+    for (size_t i = 0; i < h.size(); i++) {
+        bool ult = (i + 1 == h.size());
+        cout << pre << (ult ? "`-- " : "|-- ") << N[h[i]] << "  [" << R[ar[h[i]]].c << ", p=" << R[ar[h[i]]].p << "]\n";
+        pr(h[i], pre + (ult ? "    " : "|   "), pad, ar);
+    }
 }
+
+void info() {
+    if (N.empty()) { cout << "(arbol vacio)\n"; return; }
+    vector<int> pad, ar, ord; bfs(pad, ar, ord);
+    vector<int> prof(N.size(), 0), hij(N.size(), 0);
+    int alt = 0, hojas = 0; double tot = 0;
+    for (size_t i = 0; i < ord.size(); i++) {
+        int v = ord[i];
+        if (pad[v] >= 0) { prof[v] = prof[pad[v]] + 1; hij[pad[v]]++; tot += R[ar[v]].p; }
+        alt = max(alt, prof[v]);
+    }
+    for (size_t v = 0; v < N.size(); v++) if (!hij[v]) hojas++;
+    cout << "Raiz:        " << N[0] << "\nNodos:       " << N.size() << "\nRutas:       " << R.size()
+         << "\nAltura:      " << alt << "\nHojas:       " << hojas << "\nPeso total:  " << tot << endl;
+}
+
+void ins(const string& n, const string& pa, const string& c, double p) {
+    ok(n);
+    if (ix(n) >= 0) throw runtime_error("Ya existe el nodo " + n);
+    if (!N.empty()) {
+        ok(c);
+        if (ix(pa) < 0) throw runtime_error("El nodo padre no existe: " + pa);
+        if (ie(c) >= 0) throw runtime_error("Ya existe la arista " + c);
+        if (p < 0) throw runtime_error("Peso invalido (debe ser un numero >= 0)");
+        E e = {c, pa, n, p}; R.push_back(e);
+    }
+    N.push_back(n);
+}
+
+void edN(const string& v, const string& n) {
+    int i = ix(v);
+    if (i < 0) throw runtime_error("No existe el nodo " + v);
+    ok(n);
+    if (n != v && ix(n) >= 0) throw runtime_error("Ya existe el nodo " + n);
+    N[i] = n;
+    for (size_t k = 0; k < R.size(); k++) { if (R[k].a == v) R[k].a = n; if (R[k].b == v) R[k].b = n; }
+}
+
+void edR(const string& c, const string& nc, double p) {
+    int k = ie(c);
+    if (k < 0) throw runtime_error("No existe la arista " + c);
+    ok(nc);
+    if (nc != c && ie(nc) >= 0) throw runtime_error("Ya existe la arista " + nc);
+    if (p < 0) throw runtime_error("Peso invalido (debe ser un numero >= 0)");
+    R[k].c = nc; R[k].p = p;
+}
+
+vector<string> sub(const string& x) {
+    int s = ix(x);
+    if (s < 0) throw runtime_error("No existe el nodo " + x);
+    vector<int> pad, ar, ord; bfs(pad, ar, ord);
+    vector<string> r;
+    for (size_t v = 0; v < N.size(); v++) {
+        int u = v;
+        while (u != -1 && u != s) u = pad[u];
+        if (u == s) r.push_back(N[v]);
+    }
+    return r;
+}
+
+void ruta(const string& o, const string& d) {
+    int s = ix(o), t = ix(d), n = N.size();
+    if (s < 0 || t < 0) throw runtime_error("Nodo inexistente");
+    const double INF = 1e18;
+    vector<double> dist(n, INF); vector<int> prev(n, -1), pk(n, -1); vector<bool> vis(n, false);
+    dist[s] = 0;
+    for (int it = 0; it < n; it++) {
+        int u = -1;
+        for (int i = 0; i < n; i++) if (!vis[i] && dist[i] < INF && (u < 0 || dist[i] < dist[u])) u = i;
+        if (u < 0 || u == t) break;
+        vis[u] = true;
+        for (size_t k = 0; k < R.size(); k++) {
+            int v = ve(k, u);
+            if (v >= 0 && !vis[v] && dist[u] + R[k].p < dist[v]) { dist[v] = dist[u] + R[k].p; prev[v] = u; pk[v] = k; }
+        }
+    }
+    if (dist[t] >= INF) { cout << "NO existe ruta entre esos nodos.\n"; return; }
+    vector<int> c;
+    for (int v = t; v != -1; v = prev[v]) c.push_back(v);
+    reverse(c.begin(), c.end());
+    cout << "Ruta mas corta: ";
+    for (size_t i = 0; i < c.size(); i++) cout << N[c[i]];
+    cout << "   aristas: ";
+    for (size_t i = 1; i < c.size(); i++) cout << R[pk[c[i]]].c << " ";
+    cout << "  costo total: " << dist[t] << endl;
+}
+
+string s(const char* m) { string x; cout << m; cin >> x; return x; }
+double d(const char* m) { double x; cout << m; if (cin >> x) return x; cin.clear(); cin.ignore(10000, '\n'); return -1; }
 
 int main() {
-    Arbol arbol;
-    const string archivo = "arbol.json";
-    int op = -1, x;
+    int op = -1;
+    try {
+        ifstream t(F.c_str());
+        if (!t) { ejemplo(); guardar(); cout << "Se creo " << F << " de ejemplo.\n"; }
+        cargar(); cout << "Archivo " << F << " cargado.\n";
+    } catch (exception& e) { cerr << "ERROR: " << e.what() << endl; }
 
     do {
-        cout << "\n===== ARBOL BINARIO DE BUSQUEDA =====\n"
-             << " 1. Insertar un valor\n"
-             << " 2. Eliminar un valor\n"
-             << " 3. Buscar un valor (muestra la ruta desde la raiz)\n"
-             << " 4. Mostrar recorridos (pre, in, post, por niveles)\n"
-             << " 5. Informacion (tamano, altura, hojas, minimo, maximo)\n"
-             << " 6. Dibujar el arbol\n"
-             << " 7. Guardar en " << archivo << "\n"
-             << " 8. Cargar desde " << archivo << "\n"
-             << " 9. Cargar arbol de ejemplo\n"
-             << " 0. Salir\n"
-             << "Opcion: ";
+        cout << "\n===== ARBOL (NODOS Y RUTAS) =====\n"
+             << "  1. Mostrar arbol\n  2. Listar nodos y rutas\n  3. Insertar nodo (hijo de un nodo existente)\n"
+             << "  4. Editar nodo (cambiar nombre)\n  5. Editar ruta (arista y peso)\n  6. Borrar nodo (con su subarbol)\n"
+             << "  7. Ruta mas corta (Dijkstra)\n  8. Informacion del arbol\n  9. Guardar en " << F << "\n"
+             << " 10. Cargar desde " << F << "\n 11. Cargar arbol de ejemplo\n  0. Salir\nOpcion: ";
         if (!(cin >> op)) {
             if (cin.eof()) break;
             cin.clear(); cin.ignore(10000, '\n'); op = -1;
-            cout << "Opcion invalida." << endl;
-            continue;
+            cout << "Opcion invalida.\n"; continue;
         }
-
         try {
             switch (op) {
-            case 1:
-                if (leerEntero("Valor a insertar: ", x))
-                    cout << (arbol.insertar(x) ? "Insertado." : "Ya existe, no se inserto.") << endl;
+            case 1: {
+                if (N.empty()) { cout << "(arbol vacio)\n"; break; }
+                vector<int> pad, ar, ord; bfs(pad, ar, ord);
+                cout << N[0] << "  (raiz)\n"; pr(0, "", pad, ar);
                 break;
+            }
             case 2:
-                if (leerEntero("Valor a eliminar: ", x))
-                    cout << (arbol.eliminar(x) ? "Eliminado." : "No existe ese valor.") << endl;
+                cout << "Nodos: ";
+                if (N.empty()) cout << "(ninguno)";
+                for (size_t i = 0; i < N.size(); i++) cout << N[i] << " ";
+                cout << "\nRutas (ni -> nf, arista, peso):\n";
+                if (R.empty()) cout << "  (ninguna)\n";
+                for (size_t k = 0; k < R.size(); k++)
+                    cout << "  " << R[k].a << " -> " << R[k].b << "   arista " << R[k].c << "   p=" << R[k].p << endl;
                 break;
-            case 3:
-                if (leerEntero("Valor a buscar: ", x)) {
-                    vector<int> camino;
-                    if (arbol.ruta(x, camino)) {
-                        imprimir("Encontrado. Ruta desde la raiz: ", camino);
-                    } else cout << "No se encontro el " << x << "." << endl;
-                }
+            case 3: {
+                bool raiz = N.empty();
+                string a = s(raiz ? "Nombre de la raiz: " : "Nombre del nodo nuevo: "), b, c;
+                double p = 0;
+                if (!raiz) { b = s("Nodo padre: "); c = s("Codigo de la arista: "); p = d("Peso: "); }
+                ins(a, b, c, p);
+                cout << (raiz ? "Raiz insertada.\n" : "Nodo insertado.\n");
                 break;
-            case 4:
-                imprimir("Preorden:    ", arbol.preorden());
-                imprimir("Inorden:     ", arbol.inorden());
-                imprimir("Postorden:   ", arbol.postorden());
-                imprimir("Por niveles: ", arbol.porNiveles());
+            }
+            case 4: {
+                string a = s("Nodo a editar: "), b = s("Nombre nuevo: ");
+                edN(a, b); cout << "Nodo editado.\n";
                 break;
+            }
             case 5: {
-                cout << "Tamano: " << arbol.tamano() << "\nAltura: " << arbol.altura()
-                     << "\nHojas:  " << arbol.hojas() << endl;
-                int m;
-                if (arbol.minimo(m)) cout << "Minimo: " << m << endl;
-                if (arbol.maximo(m)) cout << "Maximo: " << m << endl;
+                string a = s("Codigo de la arista a editar: "), b = s("Codigo nuevo: ");
+                double p = d("Peso nuevo: ");
+                edR(a, b, p); cout << "Ruta editada.\n";
                 break;
             }
-            case 6:
-                arbol.dibujar();
-                break;
-            case 7:
-                guardarArchivo(archivo, arbol.aJson());
-                cout << "Arbol guardado en " << archivo << endl;
-                break;
-            case 8:
-                arbol.cargarDesdeJson(cargarArchivo(archivo));
-                cout << "Arbol cargado: " << arbol.tamano() << " nodos." << endl;
-                break;
-            case 9: {
-                arbol.vaciar();
-                int ej[] = {50, 30, 70, 20, 40, 60, 80};
-                for (int i = 0; i < 7; i++) arbol.insertar(ej[i]);
-                cout << "Arbol de ejemplo cargado." << endl;
+            case 6: {
+                string a = s("Nodo a borrar: ");
+                vector<string> sb = sub(a);
+                if (sb.size() > 1) {
+                    string c;
+                    cout << "Se borraran " << sb.size() << " nodos (el nodo y sus descendientes). Confirmar (s/n): ";
+                    cin >> c;
+                    if (c != "s" && c != "S") { cout << "Cancelado.\n"; break; }
+                }
+                vector<string> n2; vector<E> r2;
+                for (size_t i = 0; i < N.size(); i++) if (!en(sb, N[i])) n2.push_back(N[i]);
+                for (size_t k = 0; k < R.size(); k++) if (!en(sb, R[k].a) && !en(sb, R[k].b)) r2.push_back(R[k]);
+                N = n2; R = r2;
+                cout << "Borrados " << sb.size() << " nodo(s).\n";
                 break;
             }
-            case 0:
-                cout << "Hasta luego." << endl;
+            case 7: {
+                string a = s("Nodo origen: "), b = s("Nodo destino: ");
+                ruta(a, b);
                 break;
-            default:
-                cout << "Opcion invalida." << endl;
             }
-        } catch (const exception& ex) {
-            cerr << "ERROR: " << ex.what() << endl;
-        }
+            case 8: info(); break;
+            case 9: guardar(); cout << "Arbol guardado en " << F << endl; break;
+            case 10: cargar(); cout << "Arbol cargado desde " << F << endl; break;
+            case 11: ejemplo(); cout << "Arbol de ejemplo cargado.\n"; break;
+            case 0: cout << "Hasta luego.\n"; break;
+            default: cout << "Opcion invalida.\n";
+            }
+        } catch (exception& e) { cerr << "ERROR: " << e.what() << endl; }
     } while (op != 0);
-
     return 0;
 }
