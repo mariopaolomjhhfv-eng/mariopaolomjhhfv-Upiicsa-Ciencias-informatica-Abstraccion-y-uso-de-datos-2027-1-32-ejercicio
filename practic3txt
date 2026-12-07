@@ -1,10 +1,9 @@
-
 #include <iostream>
 #include <fstream>
 #include <sstream>
-#include <string>
 #include <list>
-
+#include <string>
+#include <limits>
 using namespace std;
 
 class Alumno {
@@ -13,124 +12,172 @@ public:
     string nombre;
     int edad;
     float promedio;
-
-    Alumno() {
-        id = 0;
-        edad = 0;
-        promedio = 0;
-    }
-
-    Alumno(int i, string n, int e, float p) {
-        id = i;
-        nombre = n;
-        edad = e;
-        promedio = p;
-    }
-
-    void mostrar() {
-        cout << id << " " << nombre << " "
-             << edad << " " << promedio << endl;
-    }
 };
 
-class ArchivoTXT {
-private:
-    list<Alumno> alumnos;
+list<Alumno> alumnos;
 
-public:
-    void cargarDatos() {
-        Alumno alumno1(1, "Carlos", 20, 9.5);
+void cargar() {
+    ifstream archivo("alumnos.txt");
+    string linea;
 
-        Alumno arreglo[2] = {
-            Alumno(2, "Ana", 19, 8.7),
-            Alumno(3, "Luis", 21, 9.0)
-        };
+    alumnos.clear();
 
-        alumnos.clear();
-        alumnos.push_back(alumno1);
+    while (getline(archivo, linea)) {
+        stringstream ss(linea);
+        Alumno a;
+        string id, edad, promedio;
 
-        for (int i = 0; i < 2; i++) {
-            alumnos.push_back(arreglo[i]);
+        getline(ss, id, '|');
+        getline(ss, a.nombre, '|');
+        getline(ss, edad, '|');
+        getline(ss, promedio, '|');
+
+        if (!id.empty() && !edad.empty() && !promedio.empty()) {
+            a.id = stoi(id);
+            a.edad = stoi(edad);
+            a.promedio = stof(promedio);
+            alumnos.push_back(a);
         }
     }
 
-    void escribir() {
-        ofstream archivo("alumnos.txt");
+    archivo.close();
+}
 
-        for (Alumno a : alumnos) {
-            archivo << a.id << "|"
-                    << a.nombre << "|"
-                    << a.edad << "|"
-                    << a.promedio << "\n";
-        }
+void guardar() {
+    ofstream archivo("alumnos.txt");
 
-        archivo.close();
-        cout << "Archivo TXT guardado.\n";
+    for (Alumno a : alumnos) {
+        archivo << a.id << "|"
+                << a.nombre << "|"
+                << a.edad << "|"
+                << a.promedio << endl;
     }
 
-    void leer() {
-        ifstream archivo("alumnos.txt");
-        string linea;
+    archivo.close();
+}
 
-        if (!archivo) {
-            cout << "No se pudo abrir el archivo.\n";
+void mostrar() {
+    if (alumnos.empty()) {
+        cout << "\nNo hay alumnos registrados.\n";
+        return;
+    }
+
+    for (Alumno a : alumnos) {
+        cout << "\nID: " << a.id;
+        cout << "\nNombre: " << a.nombre;
+        cout << "\nEdad: " << a.edad;
+        cout << "\nPromedio: " << a.promedio << "\n";
+    }
+}
+
+void agregar() {
+    Alumno a;
+
+    cout << "\nID: ";
+    cin >> a.id;
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+    cout << "Nombre: ";
+    getline(cin, a.nombre);
+
+    cout << "Edad: ";
+    cin >> a.edad;
+
+    cout << "Promedio: ";
+    cin >> a.promedio;
+
+    for (Alumno existente : alumnos) {
+        if (existente.id == a.id) {
+            cout << "\nEse ID ya existe.\n";
             return;
         }
-
-        alumnos.clear();
-
-        while (getline(archivo, linea)) {
-            stringstream ss(linea);
-            string id, nombre, edad, promedio;
-
-            getline(ss, id, '|');
-            getline(ss, nombre, '|');
-            getline(ss, edad, '|');
-            getline(ss, promedio, '|');
-
-            if (!id.empty() && !edad.empty() && !promedio.empty()) {
-                Alumno a(stoi(id), nombre, stoi(edad), stof(promedio));
-                alumnos.push_back(a);
-            }
-        }
-
-        archivo.close();
-        mostrar();
     }
 
-    void mostrar() {
-        for (Alumno a : alumnos) {
-            a.mostrar();
+    alumnos.push_back(a);
+    guardar();
+
+    cout << "\nAlumno agregado correctamente.\n";
+}
+
+void actualizar() {
+    int id;
+    cout << "\nID del alumno que deseas actualizar: ";
+    cin >> id;
+
+    for (Alumno &a : alumnos) {
+        if (a.id == id) {
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+            cout << "Nuevo nombre: ";
+            getline(cin, a.nombre);
+
+            cout << "Nueva edad: ";
+            cin >> a.edad;
+
+            cout << "Nuevo promedio: ";
+            cin >> a.promedio;
+
+            guardar();
+            cout << "\nAlumno actualizado correctamente.\n";
+            return;
         }
     }
-};
+
+    cout << "\nNo se encontro el alumno.\n";
+}
+
+void eliminar() {
+    int id;
+    cout << "\nID del alumno que deseas eliminar: ";
+    cin >> id;
+
+    for (auto it = alumnos.begin(); it != alumnos.end(); ++it) {
+        if (it->id == id) {
+            alumnos.erase(it);
+            guardar();
+            cout << "\nAlumno eliminado correctamente.\n";
+            return;
+        }
+    }
+
+    cout << "\nNo se encontro el alumno.\n";
+}
 
 int main() {
     int opcion;
-    ArchivoTXT archivo;
-
-    archivo.cargarDatos();
+    cargar();
 
     do {
-        cout << "\n1. Escribir TXT\n";
-        cout << "2. Leer TXT\n";
-        cout << "3. Mostrar lista\n";
-        cout << "0. Salir\n";
+        cout << "\n===== CRUD DE ALUMNOS TXT =====";
+        cout << "\n1. Agregar alumno";
+        cout << "\n2. Mostrar alumnos";
+        cout << "\n3. Actualizar alumno";
+        cout << "\n4. Eliminar alumno";
+        cout << "\n5. Salir";
+        cout << "\nSelecciona una opcion: ";
         cin >> opcion;
 
         switch (opcion) {
             case 1:
-                archivo.escribir();
+                agregar();
                 break;
             case 2:
-                archivo.leer();
+                mostrar();
                 break;
             case 3:
-                archivo.mostrar();
+                actualizar();
                 break;
+            case 4:
+                eliminar();
+                break;
+            case 5:
+                cout << "\nPrograma finalizado.\n";
+                break;
+            default:
+                cout << "\nOpcion no valida.\n";
         }
 
-    } while (opcion != 0);
+    } while (opcion != 5);
 
     return 0;
 }
