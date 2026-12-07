@@ -1,7 +1,5 @@
-
 #include <iostream>
 #include <fstream>
-#include <sstream>
 #include <list>
 #include <string>
 #include <limits>
@@ -17,26 +15,36 @@ public:
 
 list<Alumno> alumnos;
 
+string extraer(string linea, string etiqueta) {
+    string inicio = "<" + etiqueta + ">";
+    string fin = "</" + etiqueta + ">";
+
+    size_t p1 = linea.find(inicio);
+    size_t p2 = linea.find(fin);
+
+    if (p1 == string::npos || p2 == string::npos) {
+        return "";
+    }
+
+    p1 += inicio.length();
+    return linea.substr(p1, p2 - p1);
+}
+
 void cargar() {
-    ifstream archivo("alumnos.txt");
+    ifstream archivo("alumnos.xml");
     string linea;
 
     alumnos.clear();
 
     while (getline(archivo, linea)) {
-        stringstream ss(linea);
-        Alumno a;
-        string id, edad, promedio;
+        if (linea.find("<alumno>") != string::npos) {
+            Alumno a;
 
-        getline(ss, id, '|');
-        getline(ss, a.nombre, '|');
-        getline(ss, edad, '|');
-        getline(ss, promedio, '|');
+            a.id = stoi(extraer(linea, "id"));
+            a.nombre = extraer(linea, "nombre");
+            a.edad = stoi(extraer(linea, "edad"));
+            a.promedio = stof(extraer(linea, "promedio"));
 
-        if (!id.empty() && !edad.empty() && !promedio.empty()) {
-            a.id = stoi(id);
-            a.edad = stoi(edad);
-            a.promedio = stof(promedio);
             alumnos.push_back(a);
         }
     }
@@ -45,15 +53,20 @@ void cargar() {
 }
 
 void guardar() {
-    ofstream archivo("alumnos.txt");
+    ofstream archivo("alumnos.xml");
+
+    archivo << "<alumnos>" << endl;
 
     for (Alumno a : alumnos) {
-        archivo << a.id << "|"
-                << a.nombre << "|"
-                << a.edad << "|"
-                << a.promedio << endl;
+        archivo << "<alumno>";
+        archivo << "<id>" << a.id << "</id>";
+        archivo << "<nombre>" << a.nombre << "</nombre>";
+        archivo << "<edad>" << a.edad << "</edad>";
+        archivo << "<promedio>" << a.promedio << "</promedio>";
+        archivo << "</alumno>" << endl;
     }
 
+    archivo << "</alumnos>" << endl;
     archivo.close();
 }
 
@@ -149,7 +162,7 @@ int main() {
     cargar();
 
     do {
-        cout << "\n===== CRUD DE ALUMNOS TXT =====";
+        cout << "\n===== CRUD DE ALUMNOS XML =====";
         cout << "\n1. Agregar alumno";
         cout << "\n2. Mostrar alumnos";
         cout << "\n3. Actualizar alumno";
